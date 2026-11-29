@@ -20,7 +20,7 @@ const DEFAULT = { buses: {
   sunday: {'dorm-campus': WEEKEND_TO_CAMPUS, 'campus-dorm': WEEKEND_TO_DORMS}
 }, classes: [], reminders: true, walkMinutes: 10, campusGeofence: false, campusInside: false };
 let data = loadData();
-let selectedDay = 'weekday';
+let selectedDay = daySchedule(new Date().getDay());
 let deferredInstall = null;
 let nativePermissionGranted = false;
 function isNativeApp() { return Boolean(window.Capacitor?.isNativePlatform?.()); }
@@ -224,6 +224,7 @@ function classDaysLabel(days) {
 function render() {
   const now = new Date();
   document.getElementById('todayLabel').textContent = now.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}).toUpperCase();
+  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.day === selectedDay));
   renderUpcoming(); renderTimetable(); renderClasses();
   document.getElementById('walkMinutes').value = String(data.walkMinutes);
   document.getElementById('campusGeofence').checked = data.campusGeofence;
@@ -312,36 +313,105 @@ document.getElementById('notifyButton').addEventListener('click', async () => {
 });
 document.querySelectorAll('[data-scroll]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.scroll).scrollIntoView({behavior:'smooth'})));
 
+function extractClockTimes(text) {
+  const found = new Set();
+  const pattern = /(?:^|[^\\d])([01]?\\d|2[0-3])\\s*[:.]\\s*([0-5]\\d)\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?=$|[^\\w])/gi;
+  for (const match of text.replace(/\\u00a0/g, ' ').matchAll(pattern)) {
+    let hour = Number(match[1]);
+    const minute = Number(match[2]);
+    const meridiem = (match[3] || '').replace(/\\./g, '').toLowerCase();
+    if (meridiem) {
+      if (hour < 1 || hour > 12) continue;
+      hour %= 12;
+      if (meridiem === 'pm') hour += 12;
+    }
+    found.add(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+  }
+  return [...found].sort((a, b) => minutes(a) - minutes(b));
+}
+
+async function recognizePdfPages(pdf) {
+  const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
+  const worker = await createWorker('eng');
+  let text = '';
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({scale: 2});
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d');
+      await page.render({canvasContext: context, viewport}).promise;
+      const result = await worker.recognize(canvas);
+      text += ` ${result.data.text}`;
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } finally {
+    await worker.terminate();
+  }
+  return text;
+}
+
 async function readUpload(file, statusNode) {
   if (!file) return;
   statusNode.textContent = 'Reading the file…';
   try {
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     let text = '';
-    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    let pdf = null;
+    if (isPdf) {
       const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
       pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
-      const pdf = await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
-      for (let page=1; page<=pdf.numPages; page++) {
-        const content = await (await pdf.getPage(page)).getTextContent();
-        text += ' ' + content.items.map(item=>item.str).join(' ');
+      pdf = await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const content = await (await pdf.getPage(pageNumber)).getTextContent();
+        text += ` ${content.items.map(item => item.str).join(' ')}`;
+      }
+      if (extractClockTimes(text).length < 2) {
+        statusNode.textContent = 'Checking the PDF page images for times…';
+        text += await recognizePdfPages(pdf);
       }
     } else {
       const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
       const worker = await createWorker('eng');
-      const result = await worker.recognize(file); text = result.data.text; await worker.terminate();
+      try {
+        const result = await worker.recognize(file);
+        text = result.data.text;
+      } finally {
+        await worker.terminate();
+      }
     }
-    const times = [...new Set((text.match(/(?:[01]?\d|2[0-3]):[0-5]\d/g) || []).map(t => t.padStart(5,'0')))].sort((a,b)=>minutes(a)-minutes(b));
-    if (!times.length) { statusNode.textContent = 'No clock times found. Please enter the times manually below.'; return; }
-    if (statusNode.id === 'classImportStatus') {
-      const box = document.createElement('div');
-      box.className = 'detected-times';
-      box.innerHTML = `<span>Detected times · tap one to add it as a class start</span><div>${times.map(t=>`<button type="button" class="time-pill detected" data-time="${t}">${t}</button>`).join('')}</div>`;
-      statusNode.replaceChildren(box);
-      box.querySelectorAll('[data-time]').forEach(button => button.addEventListener('click',()=>{document.getElementById('classTime').value=button.dataset.time;document.getElementById('className').focus();}));
+
+    const times = extractClockTimes(text);
+    if (!times.length) {
+      statusNode.textContent = 'No clock times found. Try a clearer schedule image or enter the class details manually.';
+      return;
     }
+
+    const box = document.createElement('div');
+    box.className = 'detected-times';
+    const label = document.createElement('span');
+    label.textContent = `Found ${times.length} clock times. Tap a class start time, then enter its name and day(s) above.`;
+    const timeList = document.createElement('div');
+    for (const time of times) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'time-pill detected';
+      button.dataset.time = time;
+      button.textContent = time;
+      button.addEventListener('click', () => {
+        document.getElementById('classTime').value = time;
+        document.getElementById('className').focus();
+      });
+      timeList.append(button);
+    }
+    box.append(label, timeList);
+    statusNode.replaceChildren(box);
   } catch (error) {
     console.warn(error);
-    statusNode.textContent = 'Could not read that file. Times can still be entered manually.';
+    statusNode.textContent = 'Could not read that file. Try a clearer image/PDF or enter the class details manually.';
   }
 }
 document.getElementById('classFile').addEventListener('change', e => readUpload(e.target.files[0],document.getElementById('classImportStatus')));
