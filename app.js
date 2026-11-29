@@ -8,6 +8,8 @@ const DIRECTIONS = {
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SHORT_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const CAMPUS = {latitude:31.150805, longitude:121.476978, radius:150, id:'nyush-qiantan-campus'};
+const NOTIFICATION_SOUND = 'shuttle-notification.wav';
+const ANDROID_REMINDER_CHANNEL = 'shuttle-reminders-bing-chilling-v1';
 const WEEKDAY_TO_CAMPUS = ['07:30','07:45','08:00','08:30','08:45','09:00','09:15','09:30','10:00','10:30','10:45','11:00','11:30','12:15','13:00','13:45','15:15','16:45','17:30','18:15','19:30'];
 const WEEKDAY_TO_DORMS = ['09:45','11:30','12:45','13:30','14:15','15:00','15:45','16:15','16:45','17:00','17:15','17:45','18:15','18:45','19:15','19:45','20:15','20:45','21:00','21:15','21:30','21:45','22:00','22:15','22:30','22:45','23:00'];
 const WEEKEND_TO_CAMPUS = ['09:00','09:30','10:30','11:30','12:45','14:00','16:30'];
@@ -83,7 +85,7 @@ function nextNativeReminders(daysAhead=14) {
       if (at <= now) continue;
       const key = `${cls.id}.${dayDate.getFullYear()}-${dayDate.getMonth()+1}-${dayDate.getDate()}.${last}`;
       const id = [...key].reduce((hash,char)=>(hash*31+char.charCodeAt(0))>>>0,7) % 2147483000 + 1000;
-      entries.push({id, title:`Leave by ${formatClock(at)} for the ${last} shuttle`, body:`${cls.name} starts at ${cls.time}. This is the last bus before class.`, schedule:{at, allowWhileIdle:true}, sound:null, extra:{classId:cls.id, bus:last}});
+      entries.push({id, title:`Leave by ${formatClock(at)} for the ${last} shuttle`, body:`${cls.name} starts at ${cls.time}. This is the last bus before class.`, schedule:{at, allowWhileIdle:true}, sound:NOTIFICATION_SOUND, channelId:ANDROID_REMINDER_CHANNEL, extra:{classId:cls.id, bus:last}});
     }
   }
   return entries.sort((a,b)=>a.schedule.at-b.schedule.at).slice(0,60);
@@ -100,6 +102,17 @@ async function syncNativeReminders() {
     nativePermissionGranted = permission.display === 'granted';
     render();
     if (permission.display !== 'granted') return;
+    if (window.Capacitor?.getPlatform?.() === 'android') {
+      await notifications.createChannel({
+        id: ANDROID_REMINDER_CHANNEL,
+        name: 'Shuttle bus reminders',
+        description: 'Reminders to leave for your last shuttle before class.',
+        importance: 4,
+        visibility: 1,
+        sound: 'shuttle_notification.wav',
+        vibration: true
+      });
+    }
     const upcoming = nextNativeReminders();
     if (upcoming.length) await notifications.schedule({notifications:upcoming});
     localStorage.setItem('nyushuttle.nativeReminderIds',JSON.stringify(upcoming.map(item=>item.id)));

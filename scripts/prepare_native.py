@@ -1,9 +1,102 @@
-"""Apply the native location disclosures/permissions after Capacitor creates platforms."""
+"""Apply native notification assets and location permissions after Capacitor creates platforms."""
 from pathlib import Path
+import hashlib
 import re
+import shutil
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
+SOUND_SOURCE = ROOT / "shuttle-notification.wav"
+IOS_SOUND_NAME = "shuttle-notification.wav"
+ANDROID_SOUND_NAME = "shuttle_notification.wav"
+
+
+def add_ios_sound_resource() -> None:
+    project = ROOT / "ios/App/App.xcodeproj/project.pbxproj"
+    if not project.exists():
+        raise FileNotFoundError(f"Generated Xcode project not found: {project}")
+
+    text = project.read_text()
+    if f"{IOS_SOUND_NAME} in Resources" in text:
+        return
+
+    file_ref_id = hashlib.sha256(IOS_SOUND_NAME.encode()).hexdigest()[:24].upper()
+    build_file_id = hashlib.sha256((IOS_SOUND_NAME + ":resources").encode()).hexdigest()[:24].upper()
+    file_ref = (
+        f'\t\t{file_ref_id} /* {IOS_SOUND_NAME} */ = '
+        f'{{isa = PBXFileReference; lastKnownFileType = audio.wav; '
+        f'path = "{IOS_SOUND_NAME}"; sourceTree = "<group>"; }};\n'
+    )
+    build_file = (
+        f'\t\t{build_file_id} /* {IOS_SOUND_NAME} in Resources */ = '
+        f'{{isa = PBXBuildFile; fileRef = {file_ref_id} /* {IOS_SOUND_NAME} */; }};\n'
+    )
+
+    for section_name, line in (("PBXFileReference", file_ref), ("PBXBuildFile", build_file)):
+        section = re.search(
+            rf"(\/\* Begin {section_name} section \*\/)([\s\S]*?)(\/\* End {section_name} section \*\/)",
+            text,
+        )
+        if not section:
+            raise RuntimeError(f"Could not find {section_name} section in generated Xcode project")
+        text = text[:section.start(2)] + section.group(2) + line + text[section.end(2):]
+
+    group_match = None
+    for match in re.finditer(
+        r"([A-F0-9]{24} /\* [^*]+ \*/ = \{\s*isa = PBXGroup;[\s\S]*?\n\s*\};)",
+        text,
+    ):
+        if re.search(r"\bpath = App;", match.group(1)):
+            group_match = match
+            break
+    if not group_match:
+        raise RuntimeError("Could not find the generated iOS App group in project.pbxproj")
+    group = group_match.group(1)
+    children = re.search(r"(children = \()([\s\S]*?)(\n\s*\);)", group)
+    if not children:
+        raise RuntimeError("Could not find the App group children in project.pbxproj")
+    group = (
+        group[:children.start(2)]
+        + children.group(2)
+        + f"\n\t\t\t\t{file_ref_id} /* {IOS_SOUND_NAME} */,"
+        + group[children.end(2):]
+    )
+    text = text[:group_match.start(1)] + group + text[group_match.end(1):]
+
+    resources = re.search(
+        r"(\/\* Begin PBXResourcesBuildPhase section \*\/)([\s\S]*?)(\/\* End PBXResourcesBuildPhase section \*\/)",
+        text,
+    )
+    if not resources:
+        raise RuntimeError("Could not find PBXResourcesBuildPhase in project.pbxproj")
+    phase = re.search(
+        r"([A-F0-9]{24} /\* [^*]+ \*/ = \{\s*isa = PBXResourcesBuildPhase;[\s\S]*?files = \()([\s\S]*?)(\);)",
+        resources.group(2),
+    )
+    if not phase:
+        raise RuntimeError("Could not find the iOS Resources build phase")
+    phase_text = (
+        resources.group(2)[:phase.start(2)]
+        + phase.group(2)
+        + f"\n\t\t\t\t{build_file_id} /* {IOS_SOUND_NAME} in Resources */,"
+        + resources.group(2)[phase.end(2):]
+    )
+    text = text[:resources.start(2)] + phase_text + text[resources.end(2):]
+    project.write_text(text)
+
+
+def copy_notification_sounds() -> None:
+    if not SOUND_SOURCE.is_file():
+        raise FileNotFoundError(f"Notification sound asset not found: {SOUND_SOURCE}")
+
+    ios_app = ROOT / "ios/App/App"
+    ios_app.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(SOUND_SOURCE, ios_app / IOS_SOUND_NAME)
+    add_ios_sound_resource()
+
+    android_raw = ROOT / "android/app/src/main/res/raw"
+    android_raw.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(SOUND_SOURCE, android_raw / ANDROID_SOUND_NAME)
 
 
 def patch_ios() -> None:
@@ -56,5 +149,6 @@ def patch_android() -> None:
 
 
 if __name__ == "__main__":
+    copy_notification_sounds()
     patch_ios()
     patch_android()
