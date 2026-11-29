@@ -89,10 +89,12 @@ def copy_notification_sounds() -> None:
     if not SOUND_SOURCE.is_file():
         raise FileNotFoundError(f"Notification sound asset not found: {SOUND_SOURCE}")
 
-    ios_app = ROOT / "ios/App/App"
-    ios_app.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(SOUND_SOURCE, ios_app / IOS_SOUND_NAME)
-    add_ios_sound_resource()
+    ios_project = ROOT / "ios/App/App.xcodeproj/project.pbxproj"
+    if ios_project.exists():
+        ios_app = ROOT / "ios/App/App"
+        ios_app.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SOUND_SOURCE, ios_app / IOS_SOUND_NAME)
+        add_ios_sound_resource()
 
     android_raw = ROOT / "android/app/src/main/res/raw"
     android_raw.mkdir(parents=True, exist_ok=True)
