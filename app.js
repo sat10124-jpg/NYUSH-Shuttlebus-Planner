@@ -513,6 +513,83 @@ function parseAlbertTable(words, canvas) {
   return classes;
 }
 
+function unfoldIcs(text) {
+  return text.replace(/\r\n[ \t]/g,'').replace(/\n[ \t]/g,'').split(/\r?\n/);
+}
+
+function parseIcsDate(value, propertyLine='') {
+  if (!value) return null;
+  const dateOnly=/^\d{8}$/.test(value) || /VALUE=DATE/i.test(propertyLine);
+  const match=value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+  if (!match) return null;
+  let year=Number(match[1]), month=Number(match[2]), day=Number(match[3]);
+  let hour=Number(match[4] || 0), minute=Number(match[5] || 0);
+  if (match[7]) {
+    const date=new Date(Date.UTC(year,month-1,day,hour,minute,Number(match[6] || 0)));
+    year=date.getFullYear(); month=date.getMonth()+1; day=date.getDate(); hour=date.getHours(); minute=date.getMinutes();
+  }
+  const dateKey=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  return {dateKey,time:String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0'),dayOfWeek:new Date(year,month-1,day).getDay(),allDay:dateOnly};
+}
+
+function decodeIcsText(value) {
+  return value.replace(/\\n/gi,' ').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\').trim();
+}
+
+function parseIcsEvents(text) {
+  const lines=unfoldIcs(text);
+  const rawEvents=[];
+  let current=null;
+  for (const line of lines) {
+    if (line.toUpperCase()==='BEGIN:VEVENT') { current={}; continue; }
+    if (line.toUpperCase()==='END:VEVENT') { if(current) rawEvents.push(current); current=null; continue; }
+    if (!current) continue;
+    const colon=line.indexOf(':');
+    if (colon<0) continue;
+    const property=line.slice(0,colon);
+    const name=property.split(';')[0].toUpperCase();
+    const params=property.slice(name.length);
+    const value=line.slice(colon+1);
+    if (name==='SUMMARY' || name==='STATUS' || name==='RRULE' || name==='RECURRENCE-ID' || name==='EXDATE') current[name]=value;
+    else if (name==='DTSTART' || name==='DTEND' || name==='DUE') current[name]={value,property:params};
+  }
+  const classes=[];
+  for (const event of rawEvents) {
+    if (!event.SUMMARY || event.STATUS?.toUpperCase()==='CANCELLED' || event['RECURRENCE-ID']) continue;
+    const start=parseIcsDate(event.DTSTART?.value,event.DTSTART?.property);
+    if (!start || start.allDay) continue;
+    const rule={};
+    for (const part of (event.RRULE || '').split(';')) {
+      const split=part.indexOf('=');
+      if(split>0) rule[part.slice(0,split).toUpperCase()]=part.slice(split+1).toUpperCase();
+    }
+    let days=[start.dayOfWeek];
+    if (rule.FREQ==='WEEKLY') {
+      const dayMap={SU:0,MO:1,TU:2,WE:3,TH:4,FR:5,SA:6};
+      const byday=(rule.BYDAY || '').split(',').map(token=>token.match(/(?:[+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$/)?.[1]).filter(Boolean);
+      days=byday.length ? [...new Set(byday.map(token=>dayMap[token]))] : days;
+    } else if (rule.FREQ && rule.FREQ!=='DAILY') {
+      continue;
+    } else if (rule.FREQ==='DAILY' && rule.BYDAY) {
+      const dayMap={SU:0,MO:1,TU:2,WE:3,TH:4,FR:5,SA:6};
+      const byday=rule.BYDAY.split(',').map(token=>token.match(/(?:[+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$/)?.[1]).filter(Boolean);
+      if(byday.length) days=[...new Set(byday.map(token=>dayMap[token]))];
+    } else if (rule.FREQ==='DAILY') days=[0,1,2,3,4,5,6];
+    let endDate=null;
+    if (rule.UNTIL) endDate=parseIcsDate(rule.UNTIL)?.dateKey || null;
+    if (!rule.FREQ) endDate=start.dateKey;
+    classes.push({
+      name:decodeIcsText(event.SUMMARY),
+      time:start.time,
+      days,
+      direction:'dorm-campus',
+      startDate:start.dateKey,
+      endDate
+    });
+  }
+  return classes;
+}
+
 function formatImportedDates(cls) {
   if (!cls.startDate || !cls.endDate) return '';
   const format = value => {
@@ -661,6 +738,16 @@ async function readUpload(file, statusNode) {
   if (!file) return;
   statusNode.textContent = 'Reading the file…';
   try {
+    const isIcs = /\.ics$/i.test(file.name) || /text\/calendar|application\/ics/i.test(file.type);
+    if (isIcs) {
+      const classes=parseIcsEvents(await file.text());
+      if (!classes.length) {
+        statusNode.textContent='No supported class events were found in this .ics file. Export a calendar containing timed weekly classes, not all-day events.';
+        return;
+      }
+      renderImportReview(classes,statusNode);
+      return;
+    }
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
     const worker = await createWorker('eng');
