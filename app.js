@@ -50,6 +50,11 @@ function esc(value) { return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp
 function minutes(value) { const [h,m] = value.split(':').map(Number); return h * 60 + m; }
 function formatDay(date) { return DAY_NAMES[date.getDay()]; }
 function daySchedule(day) { return day === 0 ? 'sunday' : day === 6 ? 'saturday' : 'weekday'; }
+function localDateKey(date) { return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0'); }
+function isClassDate(cls,date) {
+  const key=localDateKey(date);
+  return (!cls.startDate || key>=cls.startDate) && (!cls.endDate || key<=cls.endDate);
+}
 function upcomingClasses(limit=12) {
   const now = new Date();
   return data.classes.flatMap(cls => (cls.days || []).map(day => {
@@ -58,10 +63,11 @@ function upcomingClasses(limit=12) {
     date.setDate(date.getDate() + delta);
     const [h,m] = cls.time.split(':').map(Number); date.setHours(h,m,0,0);
     if (date <= now) date.setDate(date.getDate() + 7);
+    if (!isClassDate(cls,date)) return null;
     const buses = (data.buses[daySchedule(date.getDay())]?.[cls.direction] || []).slice().sort((a,b) => minutes(a)-minutes(b));
     const options = buses.filter(t => minutes(t) < minutes(cls.time)).slice(-3).reverse();
     return {...cls, day:Number(day), date, options, last: options[0] || null};
-  })).sort((a,b) => a.date-b.date).slice(0,limit);
+  })).filter(Boolean).sort((a,b) => a.date-b.date).slice(0,limit);
 }
 function subtractMinutes(time, amount) {
   const total = (minutes(time) - amount + 1440) % 1440;
@@ -74,6 +80,7 @@ function nextNativeReminders(daysAhead=14) {
     const dayDate = new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset);
     for (const cls of data.classes) {
       if (!(cls.days || []).includes(dayDate.getDay())) continue;
+      if (!isClassDate(cls,dayDate)) continue;
       if (data.campusGeofence && cls.direction === 'campus-dorm' && !data.campusInside) continue;
       const classDate = new Date(dayDate.getFullYear(),dayDate.getMonth(),dayDate.getDate(),Number(cls.time.slice(0,2)),Number(cls.time.slice(3)),0,0);
       if (classDate <= now) continue;
@@ -327,43 +334,289 @@ document.querySelectorAll('[data-scroll]').forEach(btn => btn.addEventListener('
 
 function extractClockTimes(text) {
   const found = new Set();
-  const pattern = /(?:^|[^\\d])([01]?\\d|2[0-3])\\s*[:.]\\s*([0-5]\\d)\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?=$|[^\\w])/gi;
-  for (const match of text.replace(/\\u00a0/g, ' ').matchAll(pattern)) {
+  const pattern = /(?:^|[^\d])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)\s*(a\.?m\.?|p\.?m\.?)?(?=$|[^\w])/gi;
+  for (const match of text.replace(/\u00a0/g, ' ').matchAll(pattern)) {
     let hour = Number(match[1]);
     const minute = Number(match[2]);
-    const meridiem = (match[3] || '').replace(/\\./g, '').toLowerCase();
+    const meridiem = (match[3] || '').replace(/\./g, '').toLowerCase();
     if (meridiem) {
       if (hour < 1 || hour > 12) continue;
       hour %= 12;
       if (meridiem === 'pm') hour += 12;
     }
-    found.add(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+    found.add(String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0'));
   }
   return [...found].sort((a, b) => minutes(a) - minutes(b));
 }
 
-async function recognizePdfPages(pdf) {
-  const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
-  const worker = await createWorker('eng');
-  let text = '';
-  try {
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-      const page = await pdf.getPage(pageNumber);
-      const viewport = page.getViewport({scale: 2});
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      const context = canvas.getContext('2d');
-      await page.render({canvasContext: context, viewport}).promise;
-      const result = await worker.recognize(canvas);
-      text += ` ${result.data.text}`;
-      canvas.width = 0;
-      canvas.height = 0;
+function ocrWords(data) {
+  const words = [];
+  for (const block of data.blocks || []) {
+    for (const paragraph of block.paragraphs || []) {
+      for (const line of paragraph.lines || []) {
+        for (const word of line.words || []) {
+          const box = word.bbox;
+          if (word.text && box) words.push({text:word.text, x0:box.x0, x1:box.x1, y0:box.y0, y1:box.y1});
+        }
+      }
     }
-  } finally {
-    await worker.terminate();
   }
-  return text;
+  return words;
+}
+
+function findGridBands(canvas, horizontal) {
+  const context = canvas.getContext('2d', {willReadFrequently:true});
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const length = horizontal ? canvas.width : canvas.height;
+  const count = horizontal ? canvas.height : canvas.width;
+  const threshold = horizontal ? 0.42 : 0.48;
+  const hits = [];
+  for (let position = 0; position < count; position++) {
+    let dark = 0;
+    for (let offset = 0; offset < length; offset++) {
+      const x = horizontal ? offset : position;
+      const y = horizontal ? position : offset;
+      const index = (y * canvas.width + x) * 4;
+      if (pixels[index] < 105 && pixels[index + 1] < 105 && pixels[index + 2] < 105) dark++;
+    }
+    if (dark / length >= threshold) hits.push(position);
+  }
+  const bands = [];
+  for (const hit of hits) {
+    const last = bands[bands.length - 1];
+    if (last && hit <= last.end + 1) {
+      last.end = hit;
+      last.total += hit;
+      last.count++;
+    } else bands.push({start:hit, end:hit, total:hit, count:1});
+  }
+  return bands.map(band => Math.round(band.total / band.count));
+}
+
+function ocrLines(words) {
+  const sorted = words.slice().sort((a,b) => ((a.y0+a.y1)/2)-((b.y0+b.y1)/2));
+  const typicalHeight = sorted.length ? sorted.map(word=>word.y1-word.y0).sort((a,b)=>a-b)[Math.floor(sorted.length/2)] : 12;
+  const lines = [];
+  for (const word of sorted) {
+    const center = (word.y0 + word.y1) / 2;
+    let line = lines[lines.length - 1];
+    if (!line || Math.abs(center - line.center) > Math.max(4, typicalHeight * 0.7)) {
+      line = {center, words:[]};
+      lines.push(line);
+    }
+    line.words.push(word);
+    line.center = line.words.reduce((sum,item)=>sum+(item.y0+item.y1)/2,0)/line.words.length;
+  }
+  return lines.map(line => ({y:line.center, words:line.words.sort((a,b)=>a.x0-b.x0)}));
+}
+
+function parseAlbertDays(text) {
+  let value = text.replace(/[^A-Za-z]/g, '').replace(/TH/g, 'Th').replace(/SA/g, 'Sa').replace(/SU/g, 'Su');
+  const tokens = value.match(/Th|Sa|Su|M|T|W|F/g) || [];
+  const map = {M:1,T:2,W:3,Th:4,F:5,Sa:6,Su:0};
+  return [...new Set(tokens.map(token=>map[token]).filter(day=>day !== undefined))];
+}
+
+function parseAlbertTime(text) {
+  const matches = [...text.matchAll(/(\d{1,2})\s*[:.]\s*(\d{2})\s*(a\.?m\.?|p\.?m\.?)?/gi)];
+  if (!matches.length) return null;
+  const match = matches[0];
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const meridiem = (match[3] || '').replace(/\./g, '').toLowerCase();
+  if (minute > 59 || hour > 23) return null;
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null;
+    hour %= 12;
+    if (meridiem === 'pm') hour += 12;
+  }
+  return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+}
+
+function parseAlbertDateRange(text) {
+  const matches = [...text.matchAll(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/g)];
+  if (matches.length < 2) return {};
+  const toKey = match => match[3] + '-' + String(Number(match[1])).padStart(2,'0') + '-' + String(Number(match[2])).padStart(2,'0');
+  return {startDate:toKey(matches[0]), endDate:toKey(matches[1])};
+}
+
+function classTitleFromCell(lines) {
+  if (!lines.length) return '';
+  const codePattern = /\b[A-Z]{2,6}[-\s][A-Z]{2,6}\s*\d{2,4}\b/i;
+  const codeLine = lines.findIndex(line=>codePattern.test(line));
+  const titleLines = codeLine > 0 ? lines.slice(0,codeLine) : [lines[0]];
+  const title = titleLines.join(' ').replace(/\b[A-Z]{2,6}[-\s][A-Z]{2,6}\s*\d{2,4}\b.*$/i, '').replace(/\s+/g,' ').trim();
+  return title;
+}
+
+function parseAlbertTable(words, canvas) {
+  const horizontal = findGridBands(canvas, true);
+  const vertical = findGridBands(canvas, false);
+  if (horizontal.length < 3 || vertical.length < 6) return [];
+  const lines = ocrLines(words);
+  const classes = [];
+  for (let row = 0; row < horizontal.length - 1; row++) {
+    const top = horizontal[row], bottom = horizontal[row + 1];
+    if (bottom - top < 24) continue;
+    const cells = Array.from({length:vertical.length-1},()=>[]);
+    for (const line of lines) {
+      if (line.y <= top + 2 || line.y >= bottom - 2) continue;
+      for (const word of line.words) {
+        const x = (word.x0 + word.x1) / 2;
+        const column = vertical.findIndex((edge,index)=>index < vertical.length-1 && x >= edge && x < vertical[index+1]);
+        if (column >= 0) cells[column].push({y:line.y, word});
+      }
+    }
+    const cellLines = cells.map(cell => {
+      const grouped = [];
+      for (const item of cell) {
+        let line = grouped.find(candidate=>Math.abs(candidate.y-item.y)<5);
+        if (!line) { line={y:item.y,words:[]}; grouped.push(line); }
+        line.words.push(item.word);
+      }
+      return grouped.sort((a,b)=>a.y-b.y).map(line=>line.words.sort((a,b)=>a.x0-b.x0).map(word=>word.text).join(' '));
+    });
+    const title = classTitleFromCell(cellLines[0] || []);
+    const time = parseAlbertTime((cellLines[3] || []).join(' '));
+    const days = parseAlbertDays((cellLines[4] || []).join(' '));
+    if (!title || !time || !days.length) continue;
+    const dates = parseAlbertDateRange((cellLines[5] || []).join(' '));
+    classes.push({name:title, time, days, direction:'dorm-campus', ...dates});
+  }
+  return classes;
+}
+
+function formatImportedDates(cls) {
+  if (!cls.startDate || !cls.endDate) return '';
+  const format = value => {
+    const parts=value.split('-').map(Number);
+    return new Date(parts[0],parts[1]-1,parts[2]).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  };
+  return format(cls.startDate) + ' – ' + format(cls.endDate);
+}
+
+function renderImportReview(classes, statusNode) {
+  const box = document.createElement('div');
+  box.className = 'detected-times';
+  const heading = document.createElement('span');
+  heading.textContent = 'Found ' + classes.length + ' possible class rows. Review the names, days, times, and bus direction, then add the selected classes.';
+  const list = document.createElement('div');
+  list.className = 'import-class-list';
+  classes.forEach((cls,index) => {
+    const row = document.createElement('div');
+    row.className = 'import-class-row';
+    row.dataset.index = String(index);
+    const selectLabel = document.createElement('label');
+    selectLabel.className = 'import-select-row';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'import-selected';
+    checkbox.checked = true;
+    selectLabel.append(checkbox, document.createTextNode('Add'));
+    row.append(selectLabel);
+    const fields = document.createElement('div');
+    fields.className = 'import-class-fields';
+    const nameLabel = document.createElement('label');
+    nameLabel.textContent = 'Class';
+    const name = document.createElement('input');
+    name.className = 'import-class-name';
+    name.value = cls.name;
+    name.maxLength = 48;
+    nameLabel.append(name);
+    const timeLabel = document.createElement('label');
+    timeLabel.textContent = 'Starts';
+    const time = document.createElement('input');
+    time.type = 'time';
+    time.className = 'import-class-time';
+    time.value = cls.time;
+    timeLabel.append(time);
+    const daysLabel = document.createElement('label');
+    daysLabel.textContent = 'Days (M T W Th F Sa Su)';
+    const dayText = document.createElement('input');
+    dayText.className = 'import-class-days';
+    dayText.value = cls.days.map(day=>({0:'Su',1:'M',2:'T',3:'W',4:'Th',5:'F',6:'Sa'})[day]).join('');
+    daysLabel.append(dayText);
+    const directionLabel = document.createElement('label');
+    directionLabel.textContent = 'Bus from';
+    const direction = document.createElement('select');
+    direction.className = 'import-class-direction';
+    [['dorm-campus','Dorms → Campus'],['campus-dorm','Campus → Dorms']].forEach(optionData=>{
+      const option=document.createElement('option');
+      option.value=optionData[0]; option.textContent=optionData[1]; direction.append(option);
+    });
+    direction.value=cls.direction;
+    directionLabel.append(direction);
+    fields.append(nameLabel,timeLabel,daysLabel,directionLabel);
+    row.append(fields);
+    const dates= document.createElement('small');
+    dates.className='import-class-dates';
+    dates.textContent=formatImportedDates(cls);
+    if (dates.textContent) row.append(dates);
+    list.append(row);
+  });
+  const addButton = document.createElement('button');
+  addButton.type = 'button';
+  addButton.className = 'button button-purple import-add-button';
+  addButton.textContent = 'Add selected classes';
+  addButton.addEventListener('click',()=>{
+    let added=0, skipped=0, invalid=0;
+    for (const row of list.querySelectorAll('.import-class-row')) {
+      const checkbox=row.querySelector('.import-selected');
+      if (!checkbox.checked) { skipped++; continue; }
+      const name=row.querySelector('.import-class-name').value.trim();
+      const time=row.querySelector('.import-class-time').value;
+      const dayText=row.querySelector('.import-class-days').value;
+      const days=parseAlbertDays(dayText);
+      if (!name || !time || !days.length) { invalid++; continue; }
+      const source=classes[Number(row.dataset.index)];
+      const duplicate=data.classes.some(existing=>existing.name.toLowerCase()===name.toLowerCase() && existing.time===time && existing.direction===row.querySelector('.import-class-direction').value && JSON.stringify([...existing.days].sort())===JSON.stringify([...days].sort()) && (existing.startDate||'')===(source.startDate||'') && (existing.endDate||'')===(source.endDate||''));
+      if (duplicate) { skipped++; continue; }
+      data.classes.push({id:crypto.randomUUID(),name,days,time,direction:row.querySelector('.import-class-direction').value,startDate:source.startDate,endDate:source.endDate});
+      added++;
+    }
+    statusNode.textContent=added + ' class' + (added===1?'':'es') + ' added.' + (invalid ? ' ' + invalid + ' row' + (invalid===1?'':'s') + ' need a valid name, time, and day(s).' : '') + (skipped ? ' ' + skipped + ' skipped or already saved.' : '');
+    if (added) saveData();
+  });
+  box.append(heading,list,addButton);
+  statusNode.replaceChildren(box);
+}
+
+function timeButtons(times, statusNode) {
+  const box = document.createElement('div');
+  box.className = 'detected-times';
+  const label = document.createElement('span');
+  label.textContent = 'Found ' + times.length + ' clock times. Tap a class start time, then enter its name and day(s) above.';
+  const timeList = document.createElement('div');
+  for (const time of times) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'time-pill detected';
+    button.dataset.time = time;
+    button.textContent = time;
+    button.addEventListener('click', () => {
+      document.getElementById('classTime').value = time;
+      document.getElementById('className').focus();
+    });
+    timeList.append(button);
+  }
+  box.append(label, timeList);
+  statusNode.replaceChildren(box);
+}
+
+async function imageCanvas(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d').drawImage(image,0,0);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 async function readUpload(file, statusNode) {
@@ -371,59 +624,49 @@ async function readUpload(file, statusNode) {
   statusNode.textContent = 'Reading the file…';
   try {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    let text = '';
-    let pdf = null;
-    if (isPdf) {
-      const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
-      pdf = await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-        const content = await (await pdf.getPage(pageNumber)).getTextContent();
-        text += ` ${content.items.map(item => item.str).join(' ')}`;
+    const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
+    const worker = await createWorker('eng');
+    const pages = [];
+    let recognizedText = '';
+    try {
+      if (isPdf) {
+        const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
+        const pdf = await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+        for (let pageNumber=1; pageNumber<=pdf.numPages; pageNumber++) {
+          statusNode.textContent='Reading schedule page ' + pageNumber + ' of ' + pdf.numPages + '…';
+          const page=await pdf.getPage(pageNumber);
+          const viewport=page.getViewport({scale:2});
+          const canvas=document.createElement('canvas');
+          canvas.width=Math.ceil(viewport.width); canvas.height=Math.ceil(viewport.height);
+          await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+          const result=await worker.recognize(canvas,{}, {blocks:true});
+          recognizedText+=' ' + result.data.text;
+          pages.push({canvas,words:ocrWords(result.data)});
+        }
+      } else {
+        const canvas=await imageCanvas(file);
+        const result=await worker.recognize(canvas,{}, {blocks:true});
+        recognizedText=result.data.text;
+        pages.push({canvas,words:ocrWords(result.data)});
       }
-      if (extractClockTimes(text).length < 2) {
-        statusNode.textContent = 'Checking the PDF page images for times…';
-        text += await recognizePdfPages(pdf);
-      }
-    } else {
-      const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
-      const worker = await createWorker('eng');
-      try {
-        const result = await worker.recognize(file);
-        text = result.data.text;
-      } finally {
-        await worker.terminate();
-      }
+    } finally {
+      await worker.terminate();
     }
-
-    const times = extractClockTimes(text);
-    if (!times.length) {
-      statusNode.textContent = 'No clock times found. Try a clearer schedule image or enter the class details manually.';
+    const parsed=pages.flatMap(page=>parseAlbertTable(page.words,page.canvas));
+    if (parsed.length) {
+      renderImportReview(parsed,statusNode);
       return;
     }
-
-    const box = document.createElement('div');
-    box.className = 'detected-times';
-    const label = document.createElement('span');
-    label.textContent = `Found ${times.length} clock times. Tap a class start time, then enter its name and day(s) above.`;
-    const timeList = document.createElement('div');
-    for (const time of times) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'time-pill detected';
-      button.dataset.time = time;
-      button.textContent = time;
-      button.addEventListener('click', () => {
-        document.getElementById('classTime').value = time;
-        document.getElementById('className').focus();
-      });
-      timeList.append(button);
+    const times=extractClockTimes(recognizedText);
+    if (times.length) {
+      timeButtons(times,statusNode);
+      return;
     }
-    box.append(label, timeList);
-    statusNode.replaceChildren(box);
+    statusNode.textContent='No class rows or clock times were recognized. Upload a clear screenshot or PDF of the Albert schedule table, or enter classes manually.';
   } catch (error) {
     console.warn(error);
-    statusNode.textContent = 'Could not read that file. Try a clearer image/PDF or enter the class details manually.';
+    statusNode.textContent='Could not read that file. Try a clearer screenshot/PDF or enter the class details manually.';
   }
 }
 document.getElementById('classFile').addEventListener('change', e => readUpload(e.target.files[0],document.getElementById('classImportStatus')));
