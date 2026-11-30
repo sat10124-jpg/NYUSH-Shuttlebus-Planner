@@ -371,7 +371,24 @@ function ocrWords(data) {
       }
     }
   }
+  if (words.length || !data.tsv) return words;
+  const rows=data.tsv.split(/\r?\n/).slice(1);
+  for (const row of rows) {
+    const columns=row.split('\t');
+    if (columns.length<12 || !columns[11].trim()) continue;
+    const left=Number(columns[6]), top=Number(columns[7]), width=Number(columns[8]), height=Number(columns[9]);
+    if ([left,top,width,height].every(Number.isFinite)) words.push({text:columns[11],x0:left,x1:left+width,y0:top,y1:top+height});
+  }
   return words;
+}
+
+async function recognizeWithLayout(worker,canvas) {
+  try {
+    return await worker.recognize(canvas,{}, {blocks:true,tsv:true});
+  } catch (error) {
+    console.warn('Detailed OCR output failed; retrying text recognition.',error);
+    return worker.recognize(canvas);
+  }
 }
 
 function findGridBands(canvas, horizontal) {
@@ -615,18 +632,29 @@ function timeButtons(times, statusNode) {
 
 async function imageCanvas(file) {
   const url = URL.createObjectURL(file);
-  try {
+  return new Promise((resolve,reject)=>{
     const image = new Image();
-    image.src = url;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext('2d').drawImage(image,0,0);
-    return canvas;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+    image.onload=()=>{
+      try {
+        const canvas=document.createElement('canvas');
+        canvas.width=image.naturalWidth;
+        canvas.height=image.naturalHeight;
+        const context=canvas.getContext('2d');
+        if (!context) throw new Error('The browser could not create an image canvas.');
+        context.drawImage(image,0,0);
+        URL.revokeObjectURL(url);
+        resolve(canvas);
+      } catch(error) {
+        URL.revokeObjectURL(url);
+        reject(error);
+      }
+    };
+    image.onerror=()=>{
+      URL.revokeObjectURL(url);
+      reject(new Error('This image format could not be opened. Save the screenshot as PNG or JPEG and try again.'));
+    };
+    image.src=url;
+  });
 }
 
 async function readUpload(file, statusNode) {
@@ -650,7 +678,7 @@ async function readUpload(file, statusNode) {
           const canvas=document.createElement('canvas');
           canvas.width=Math.ceil(viewport.width); canvas.height=Math.ceil(viewport.height);
           await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
-          const result=await worker.recognize(canvas,{}, {blocks:true});
+          const result=await recognizeWithLayout(worker,canvas);
           recognizedText+=' ' + result.data.text;
           pages.push({canvas,words:ocrWords(result.data)});
         }
@@ -676,7 +704,7 @@ async function readUpload(file, statusNode) {
     statusNode.textContent='No class rows or clock times were recognized. Upload a clear screenshot or PDF of the Albert schedule table, or enter classes manually.';
   } catch (error) {
     console.warn(error);
-    statusNode.textContent='Could not read that file. Try a clearer screenshot/PDF or enter the class details manually.';
+    statusNode.textContent='Could not read that file: ' + (error?.message || String(error)) + '. Try a PNG/JPEG screenshot or PDF; if it repeats, share this message.';
   }
 }
 document.getElementById('classFile').addEventListener('change', e => readUpload(e.target.files[0],document.getElementById('classImportStatus')));
