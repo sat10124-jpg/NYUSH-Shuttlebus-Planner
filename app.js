@@ -213,7 +213,19 @@ function renderTimetable() {
 function renderClasses() {
   const list = document.getElementById('classList');
   if (!data.classes.length) { list.innerHTML = '<p class="class-empty">Your classes will appear here after you add them.</p>'; return; }
-  list.innerHTML = data.classes.slice().sort((a,b) => (a.days[0] ?? 0)-(b.days[0] ?? 0) || a.time.localeCompare(b.time)).map(cls => `<div class="class-row"><span class="class-day-box">${classDaysLabel(cls.days)}<br>${esc(cls.time)}</span><div class="class-row-main"><strong>${esc(cls.name)}</strong><span>${esc(DIRECTIONS[cls.direction])}</span></div><button class="class-remove" data-remove="${esc(cls.id)}" aria-label="Remove ${esc(cls.name)}">×</button></div>`).join('');
+  list.innerHTML = data.classes.slice().sort((a,b) => (a.days[0] ?? 0)-(b.days[0] ?? 0) || a.time.localeCompare(b.time)).map(cls => `
+    <details class="class-dropdown">
+      <summary class="class-summary">
+        <span class="class-summary-main"><strong>${esc(cls.name)}</strong><span>${esc(classDaysLabel(cls.days))} · ${esc(cls.time)}</span></span>
+        <span class="class-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="class-details">
+        <div class="class-detail"><span>Days</span><strong>${esc(classDaysLabel(cls.days))}</strong></div>
+        <div class="class-detail"><span>Starts</span><strong>${esc(cls.time)}</strong></div>
+        <div class="class-detail"><span>Bus direction</span><strong>${esc(DIRECTIONS[cls.direction])}</strong></div>
+        <button type="button" class="class-remove" data-remove="${esc(cls.id)}">Remove class</button>
+      </div>
+    </details>`).join('');
   list.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => { data.classes = data.classes.filter(c => c.id !== btn.dataset.remove); saveData(); }));
 }
 function classDaysLabel(days) {
