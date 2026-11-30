@@ -550,14 +550,12 @@ function parseIcsEvents(text) {
     const name=property.split(';')[0].toUpperCase();
     const params=property.slice(name.length);
     const value=line.slice(colon+1);
-    if (name==='SUMMARY' || name==='STATUS' || name==='RRULE' || name==='RECURRENCE-ID' || name==='EXDATE' || name==='DESCRIPTION' || name==='LOCATION') current[name]=value;
+    if (name==='SUMMARY' || name==='STATUS' || name==='RRULE' || name==='RECURRENCE-ID' || name==='EXDATE') current[name]=value;
     else if (name==='DTSTART' || name==='DTEND' || name==='DUE') current[name]={value,property:params};
   }
   const classes=[];
   for (const event of rawEvents) {
     if (!event.SUMMARY || event.STATUS?.toUpperCase()==='CANCELLED' || event['RECURRENCE-ID']) continue;
-    const courseInfo=[event.SUMMARY,event.DESCRIPTION,event.LOCATION].filter(Boolean).map(decodeIcsText).join(' ');
-    if (!/\\b[A-Z][A-Z0-9]{1,7}\\s*-\\s*SHU\\s*\\d{2,4}\\b/i.test(courseInfo)) continue;
     const start=parseIcsDate(event.DTSTART?.value,event.DTSTART?.property);
     if (!start || start.allDay) continue;
     const rule={};
@@ -744,7 +742,7 @@ async function readUpload(file, statusNode) {
     if (isIcs) {
       const classes=parseIcsEvents(await file.text());
       if (!classes.length) {
-        statusNode.textContent='No NYU course events were found. This importer looks for course codes such as CSCI-SHU 210 or MATH-SHU 235 in the event title, description, or location.';
+        statusNode.textContent='No supported class events were found in this .ics file. Export a calendar containing timed weekly classes, not all-day events.';
         return;
       }
       renderImportReview(classes,statusNode);
