@@ -27,3 +27,16 @@
 .class-remove{grid-column:1/-1;justify-self:end;border:0;background:#f5edf7;color:var(--purple);font:600 10px var(--sans);padding:8px 11px;border-radius:8px;cursor:pointer}
 .class-remove:hover{background:#eee0f3}
 @media(max-width:520px){.class-details{grid-template-columns:1fr 1fr}.class-detail:last-of-type{grid-column:1/-1}}
+
+
+/* Albert schedule import review */
+.import-class-list{display:grid;gap:8px}
+.import-class-row{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:8px 12px;padding:11px;background:var(--white);border:1px solid var(--line);border-radius:10px}
+.import-select-row{display:flex;align-items:center;gap:5px;padding-top:21px;font-size:10px;color:var(--muted);white-space:nowrap}
+.import-select-row input{accent-color:var(--purple)}
+.import-class-fields{display:grid;grid-template-columns:1.5fr .8fr 1fr 1.2fr;gap:8px}
+.import-class-fields label{display:grid;gap:4px;font-size:9px;color:var(--muted)}
+.import-class-fields input,.import-class-fields select{width:100%;min-width:0;margin:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:11px var(--sans)}
+.import-class-dates{grid-column:2;color:var(--muted);font-size:9px}
+.import-add-button{justify-self:start}
+@media(max-width:600px){.import-class-fields{grid-template-columns:1fr 1fr}.import-class-row{gap:8px}.import-select-row{padding-top:20px}}
