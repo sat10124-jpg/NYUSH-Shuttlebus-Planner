@@ -217,6 +217,15 @@ function renderTimetable() {
   const times = data.buses[selectedDay]?.[dir] || [];
   document.getElementById('timetable').innerHTML = times.map(t => `<span class="time-pill">${esc(t)}</span>`).join('');
 }
+function formatClassDateRange(cls) {
+  if (!cls.startDate && !cls.endDate) return '';
+  const format=value=>{
+    if (!value) return '—';
+    const parts=value.split('-').map(Number);
+    return new Date(parts[0],parts[1]-1,parts[2]).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  };
+  return format(cls.startDate) + ' – ' + format(cls.endDate);
+}
 function renderClasses() {
   const list = document.getElementById('classList');
   if (!data.classes.length) { list.innerHTML = '<p class="class-empty">Your classes will appear here after you add them.</p>'; return; }
@@ -230,6 +239,7 @@ function renderClasses() {
         <div class="class-detail"><span>Days</span><strong>${esc(classDaysLabel(cls.days))}</strong></div>
         <div class="class-detail"><span>Starts</span><strong>${esc(cls.time)}</strong></div>
         <div class="class-detail"><span>Bus direction</span><strong>${esc(DIRECTIONS[cls.direction])}</strong></div>
+        ${cls.startDate || cls.endDate ? '<div class="class-detail"><span>Dates</span><strong>' + esc(formatClassDateRange(cls)) + '</strong></div>' : ''}
         <button type="button" class="class-remove" data-remove="${esc(cls.id)}">Remove class</button>
       </div>
     </details>`).join('');
