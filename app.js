@@ -684,7 +684,7 @@ async function readUpload(file, statusNode) {
         }
       } else {
         const canvas=await imageCanvas(file);
-        const result=await worker.recognize(canvas,{}, {blocks:true});
+        const result=await recognizeWithLayout(worker,canvas);
         recognizedText=result.data.text;
         pages.push({canvas,words:ocrWords(result.data)});
       }
