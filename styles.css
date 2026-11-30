@@ -30,7 +30,7 @@
 
 
 /* Albert schedule import review */
-.import-class-list{display:grid;gap:8px}
+.detected-times>.import-class-list{display:grid;gap:8px}
 .import-class-row{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:8px 12px;padding:11px;background:var(--white);border:1px solid var(--line);border-radius:10px}
 .import-select-row{display:flex;align-items:center;gap:5px;padding-top:21px;font-size:10px;color:var(--muted);white-space:nowrap}
 .import-select-row input{accent-color:var(--purple)}
