@@ -52,7 +52,7 @@
         <label>Bus from<select id="classDirection"><option value="dorm-campus">Dorms → Campus</option><option value="campus-dorm">Campus → Dorms</option></select></label>
         <button class="button button-purple" type="submit">＋ Add class</button>
       </form>
-      <div class="upload-box class-upload"><div><strong>Import a class schedule</strong><span>Upload an Albert schedule screenshot or PDF. We’ll detect class names, days, times, and term dates for you to review.</span></div><label class="upload-button" for="classFile">Choose file<input id="classFile" type="file" accept="application/pdf,image/*"></label></div>
+      <div class="upload-box class-upload"><div><strong>Import a class schedule</strong><span>Upload a Google Calendar .ics file, Albert screenshot, or PDF. Review detected classes before adding them.</span></div><label class="upload-button" for="classFile">Choose file<input id="classFile" type="file" accept=".ics,text/calendar,application/ics,application/pdf,image/*"></label></div>
       <div id="classImportStatus" class="import-status" aria-live="polite"></div>
       <div id="classPreview" class="file-preview"></div>
       <div id="classList" class="class-list"></div>
