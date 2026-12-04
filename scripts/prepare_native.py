@@ -1,14 +1,47 @@
 """Apply native notification assets and location permissions after Capacitor creates platforms."""
 from pathlib import Path
 import hashlib
+import json
 import re
 import shutil
+import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 SOUND_SOURCE = ROOT / "shuttle-notification.wav"
 IOS_SOUND_NAME = "shuttle-notification.wav"
 ANDROID_SOUND_NAME = "shuttle_notification.wav"
+ICON_SOURCE = ROOT / "shuttle-app-icon.png"
+
+
+def install_ios_app_icon() -> None:
+    if sys.platform != "darwin":
+        return
+    if not ICON_SOURCE.is_file():
+        raise FileNotFoundError(f"App icon image not found: {ICON_SOURCE}")
+
+    icon_set = ROOT / "ios/App/App/Assets.xcassets/AppIcon.appiconset"
+    icon_set.mkdir(parents=True, exist_ok=True)
+    icon_path = icon_set / "AppIcon.png"
+    subprocess.run(
+        ["sips", "-z", "1024", "1024", str(ICON_SOURCE), "--out", str(icon_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    contents = {
+        "images": [
+            {
+                "filename": "AppIcon.png",
+                "idiom": "universal",
+                "platform": "ios",
+                "size": "1024x1024",
+            }
+        ],
+        "info": {"author": "xcode", "version": 1},
+    }
+    (icon_set / "Contents.json").write_text(json.dumps(contents, indent=2) + "\n")
 
 
 def add_ios_sound_resource() -> None:
@@ -95,6 +128,7 @@ def copy_notification_sounds() -> None:
         ios_app.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SOUND_SOURCE, ios_app / IOS_SOUND_NAME)
         add_ios_sound_resource()
+        install_ios_app_icon()
 
     android_raw = ROOT / "android/app/src/main/res/raw"
     android_raw.mkdir(parents=True, exist_ok=True)
