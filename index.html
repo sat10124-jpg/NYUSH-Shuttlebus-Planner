@@ -11,11 +11,12 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#home" aria-label="Shuttle home"><span class="brand-mark">S</span><span>SHUTTLE<span class="brand-light"> / NYU SHANGHAI</span></span></a>
+    <a class="brand" href="#home" data-view-target="upcoming" aria-label="Shuttle home"><span class="brand-mark">S</span><span>SHUTTLE<span class="brand-light"> / NYU SHANGHAI</span></span></a>
     <button class="icon-button" id="installButton" hidden aria-label="Install app">＋</button>
   </header>
   <main>
-    <section class="hero" id="home">
+    <section class="view-panel is-active" id="upcomingPanel" data-view-panel="upcoming" role="tabpanel" aria-labelledby="nav-upcoming" tabindex="0">
+<section class="hero" id="home">
       <div class="hero-copy"><p class="eyebrow">YOUR DAY, IN MOTION</p><h1>Make the<br><em>next bus.</em></h1><p class="hero-note">Your classes and shuttle times, together at last.</p></div>
       <div class="hero-orb" aria-hidden="true"><span>↗</span></div>
     </section>
@@ -23,7 +24,7 @@
     <section class="today-section">
       <div class="section-heading"><div><p class="eyebrow">YOUR NEXT DEPARTURES</p><h2>Upcoming classes</h2></div><span id="todayLabel" class="date-chip"></span></div>
       <div id="upcoming" class="upcoming-list"></div>
-      <div id="emptyUpcoming" class="empty-state" hidden><span class="empty-icon">↗</span><p>No classes coming up yet.</p><button class="text-button" data-scroll="classes">Add your class schedule →</button></div>
+      <div id="emptyUpcoming" class="empty-state" hidden><span class="empty-icon">↗</span><p>No classes coming up yet.</p><button class="text-button" data-view-target="classes">Add your class schedule →</button></div>
     </section>
 
     <section class="notice-row" id="notificationCard">
@@ -31,16 +32,19 @@
     </section>
     <section class="walk-setting" aria-label="Walking time setting"><div><strong>Plan when to leave</strong><span>We subtract this time from the shuttle departure to estimate when to head to the stop.</span></div><label for="walkMinutes">Walk to stop<select id="walkMinutes"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></label></section>
     <section class="campus-setting" aria-label="Optional campus-aware reminders"><label class="campus-toggle"><input type="checkbox" id="campusGeofence"><span><strong>Campus-aware return reminders</strong><small>When enabled, campus-to-dorm reminders are sent only while your phone is within 150 m of NYU Shanghai Qiantan. Location stays on this phone and is not uploaded.</small></span></label><p id="campusStatus" aria-live="polite">Available in the installed phone app. Enable only if you want location-aware reminders.</p></section>
-
-    <section class="panel" id="shuttles">
+<section class="footer-note"><span>ⓘ</span><p><strong>Phone app preview</strong><br>The native build schedules reminders on your phone, so they can appear with the app closed. Campus-aware return reminders are optional and use a 150 m on-device geofence. The native build still needs real-phone checks before the background campus behavior is ready for a student trial.</p></section>
+    </section>
+    <section class="view-panel" id="shuttlesPanel" data-view-panel="shuttles" role="tabpanel" aria-labelledby="nav-shuttles" tabindex="0" hidden>
+<section class="panel" id="shuttles">
       <div class="section-heading"><div><p class="eyebrow">THE TIMETABLE</p><h2>Bus departures</h2></div><span class="live-tag">FALL 2026 · EFFECTIVE AUG 31</span></div>
       <div class="tabs" role="tablist" aria-label="Timetable day"><button class="tab active" data-day="weekday" role="tab">Mon–Fri</button><button class="tab" data-day="saturday" role="tab">Saturday</button><button class="tab" data-day="sunday" role="tab">Sunday</button></div>
       <div class="direction-row"><label for="directionSelect">Direction</label><select id="directionSelect"><option value="dorm-campus">Dorms → Campus</option><option value="campus-dorm">Campus → Dorms</option></select></div>
       <div id="timetable" class="time-grid"></div>
       <p class="microcopy">Official timetable times are fixed in this version. When NYU Shanghai publishes a new schedule, the app owner can update them for everyone.</p>
     </section>
-
-    <section class="panel class-panel" id="classes">
+    </section>
+    <section class="view-panel" id="classesPanel" data-view-panel="classes" role="tabpanel" aria-labelledby="nav-classes" tabindex="0" hidden>
+<section class="panel class-panel" id="classes">
       <div class="section-heading"><div><p class="eyebrow">YOUR PERSONAL ROUTINE</p><h2>Class schedule</h2></div></div>
       <p class="panel-intro">Add class start times and the shuttle direction you’ll take. Select several days for a recurring class; we’ll show the three latest departures before class. Tap a saved class to expand its details.</p>
       <form id="classForm" class="class-form">
@@ -57,10 +61,12 @@
       <div id="classPreview" class="file-preview"></div>
       <div id="classList" class="class-list"></div>
     </section>
-
-    <section class="footer-note"><span>ⓘ</span><p><strong>Phone app preview</strong><br>The native build schedules reminders on your phone, so they can appear with the app closed. Campus-aware return reminders are optional and use a 150 m on-device geofence. The native build still needs real-phone checks before the background campus behavior is ready for a student trial.</p></section>
-  </main>
-  <nav class="bottom-nav" aria-label="Main navigation"><a href="#home" class="nav-item active"><span>⌂</span>Today</a><a href="#shuttles" class="nav-item"><span>↗</span>Shuttles</a><a href="#classes" class="nav-item"><span>▦</span>Classes</a></nav>
+    </section>  </main>
+  <nav class="bottom-nav" role="tablist" aria-label="Main navigation">
+    <button class="nav-item active" id="nav-upcoming" type="button" role="tab" aria-selected="true" aria-controls="upcomingPanel" data-view-tab="upcoming" tabindex="0"><span aria-hidden="true">⌂</span><span class="nav-label">Upcoming</span></button>
+    <button class="nav-item" id="nav-shuttles" type="button" role="tab" aria-selected="false" aria-controls="shuttlesPanel" data-view-tab="shuttles" tabindex="-1"><span aria-hidden="true">↗</span><span class="nav-label">Shuttles</span></button>
+    <button class="nav-item" id="nav-classes" type="button" role="tab" aria-selected="false" aria-controls="classesPanel" data-view-tab="classes" tabindex="-1"><span aria-hidden="true">▦</span><span class="nav-label">Classes</span></button>
+  </nav>
   <script type="module" src="app.js"></script>
 </body>
 </html>
