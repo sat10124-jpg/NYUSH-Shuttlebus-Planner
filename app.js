@@ -340,7 +340,50 @@ document.getElementById('notifyButton').addEventListener('click', async () => {
   if (permission === 'granted') { data.reminders = true; saveData(); }
   else render();
 });
-document.querySelectorAll('[data-scroll]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.scroll).scrollIntoView({behavior:'smooth'})));
+function activateView(view, animate = true, focusTab = false) {
+  const panels = [...document.querySelectorAll('[data-view-panel]')];
+  const target = panels.find(panel => panel.dataset.viewPanel === view);
+  if (!target) return;
+  panels.forEach(panel => {
+    const active = panel === target;
+    panel.hidden = !active;
+    panel.classList.toggle('is-active', active);
+    if (active && animate) {
+      panel.classList.remove('tab-enter');
+      void panel.offsetWidth;
+      panel.classList.add('tab-enter');
+    } else {
+      panel.classList.remove('tab-enter');
+    }
+  });
+  document.querySelectorAll('[data-view-tab]').forEach(tab => {
+    const active = tab.dataset.viewTab === view;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    if (active && focusTab) tab.focus();
+  });
+  window.scrollTo({top:0, behavior:'auto'});
+}
+const viewTabs = [...document.querySelectorAll('[data-view-tab]')];
+viewTabs.forEach((tab,index) => {
+  tab.addEventListener('click', () => activateView(tab.dataset.viewTab));
+  tab.addEventListener('keydown', event => {
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % viewTabs.length;
+    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + viewTabs.length) % viewTabs.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = viewTabs.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    activateView(viewTabs[nextIndex].dataset.viewTab, true, true);
+  });
+});
+document.querySelectorAll('[data-view-target]').forEach(button => button.addEventListener('click', event => {
+  event.preventDefault();
+  activateView(button.dataset.viewTarget);
+}));
+activateView('upcoming', false);
 
 function extractClockTimes(text) {
   const found = new Set();
