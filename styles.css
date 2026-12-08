@@ -66,3 +66,38 @@ body{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
 .hero-orb:before{content:none}
 .hero-mascot{display:block;width:100%;height:100%;object-fit:cover;border-radius:24px}
 @media(max-width:700px){.hero-orb{width:128px;height:128px;margin-right:2%}}
+
+
+/* Qilin shuttle visual refresh */
+.brand{gap:12px;letter-spacing:0;text-transform:none;font-size:inherit}
+.brand-mark{width:56px;height:56px;flex:0 0 56px;object-fit:contain;border-radius:0;background:none}
+.brand-copy{display:flex;flex-direction:column;gap:0;line-height:1.08}
+.brand-copy strong{font-size:25px;font-weight:750;letter-spacing:-.045em;color:#30113f}
+.brand-light{font-size:17px;font-weight:600;letter-spacing:0;color:#6d5a79;text-transform:none}
+.topbar{height:calc(82px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.hero{min-height:188px;margin:22px 0 0;padding:24px 26px;border:0;border-radius:28px;background:#49205d;gap:8px;color:#fff}
+.hero-copy{padding:0;flex:0 0 47%;z-index:1}
+.hero h1{font-size:42px;line-height:1.08;letter-spacing:-.04em;color:#fff}
+.hero h1 em{font-family:var(--sans);font-style:normal;font-weight:750;color:#c7ed60}
+.hero-mascot{display:block;width:50%;max-width:390px;height:auto;object-fit:contain;flex:0 1 50%;animation:hero-chase-bob 1.15s ease-in-out infinite}
+@keyframes hero-chase-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.startup-splash{position:fixed;inset:0;z-index:100;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0px) 20px env(safe-area-inset-bottom,0px);opacity:1;visibility:visible;transition:opacity .32s ease,visibility .32s ease}
+.startup-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+.splash-scene{position:relative;width:min(82vw,380px);aspect-ratio:480/343;overflow:visible}
+.splash-layer{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.splash-qilin{clip-path:inset(0 36% 0 0);animation:splash-qilin-chase .48s ease-in-out infinite}
+.splash-bus{clip-path:inset(0 0 0 61%);animation:splash-bus-escape .78s ease-in-out infinite}
+@keyframes splash-qilin-chase{0%,100%{transform:translate(0,1px) rotate(0)}50%{transform:translate(3px,-7px) rotate(-2deg)}}
+@keyframes splash-bus-escape{0%,100%{transform:translateX(0)}50%{transform:translateX(8px)}}
+.splash-progress{width:144px;height:5px;margin-top:14px;border-radius:8px;background:#e7dfee;overflow:hidden}
+.splash-progress span{display:block;width:0;height:100%;border-radius:inherit;background:var(--purple);animation:splash-load .95s cubic-bezier(.25,.8,.3,1) forwards}
+@keyframes splash-load{to{width:100%}}
+.bottom-nav{gap:min(11vw,100px)}
+.nav-item{min-width:90px;padding:7px 4px 0;display:flex;flex-direction:column;align-items:center;gap:5px;color:#6d5a79;font-size:inherit}
+.nav-icon-wrap{width:60px;height:40px;display:grid;place-items:center;border-radius:24px;transition:background-color .2s ease,transform .2s ease}
+.nav-icon{display:block;width:30px;height:30px;object-fit:contain;filter:brightness(0) saturate(100%) invert(39%) sepia(9%) saturate(1066%) hue-rotate(237deg) brightness(89%) contrast(85%);transition:filter .2s ease,transform .2s ease}
+.nav-item.active .nav-icon-wrap{background:#e1f5b0}
+.nav-item.active .nav-icon{filter:brightness(0) saturate(100%) invert(14%) sepia(40%) saturate(1471%) hue-rotate(235deg) brightness(83%) contrast(97%);transform:scale(1.04)}
+.nav-label{font-size:15px;line-height:18px;color:inherit}
+@media(max-width:700px){.brand-mark{width:54px;height:54px;flex-basis:54px}.brand-copy strong{font-size:24px}.brand-light{font-size:16px}.hero{min-height:162px;margin-top:16px;padding:17px 16px;border-radius:24px;gap:2px}.hero-copy{flex-basis:44%}.hero h1{font-size:31px}.hero-mascot{width:56%;flex-basis:56%;max-width:none}.bottom-nav{gap:0;justify-content:space-around}.nav-item{min-width:0;width:33.333%;}.nav-icon-wrap{height:40px;width:60px}.nav-icon{width:29px;height:29px}.nav-label{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.splash-qilin,.splash-bus,.splash-progress span,.hero-mascot{animation:none!important}.startup-splash{transition:none}}
