@@ -853,3 +853,15 @@ window.addEventListener('beforeinstallprompt', event => { event.preventDefault()
 document.getElementById('installButton').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render(); void restoreCampusGeofence(); void syncNativeReminders(); setInterval(checkReminders,15000); checkReminders();
+
+
+// Show a brief animated startup screen, then reveal the app.
+const startupSplash=document.getElementById("startupSplash");
+if(startupSplash){
+  const dismissStartupSplash=()=>window.setTimeout(()=>{
+    startupSplash.classList.add("is-leaving");
+    window.setTimeout(()=>startupSplash.remove(),360);
+  },950);
+  if(document.readyState==="complete")dismissStartupSplash();
+  else window.addEventListener("load",dismissStartupSplash,{once:true});
+}
