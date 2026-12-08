@@ -11,15 +11,22 @@
   <title>Shuttle — NYU Shanghai</title>
 </head>
 <body>
+  <div class="startup-splash" id="startupSplash" role="status" aria-label="Loading Shuttle Planner">
+    <div class="splash-scene" aria-hidden="true">
+      <img class="splash-layer splash-qilin" src="assets/shuttle-ui/make-the-next-bus.png" alt="">
+      <img class="splash-layer splash-bus" src="assets/shuttle-ui/make-the-next-bus.png" alt="">
+    </div>
+    <div class="splash-progress" aria-hidden="true"><span></span></div>
+  </div>
   <header class="topbar">
-    <a class="brand" href="#home" data-view-target="upcoming" aria-label="Shuttle home"><img class="brand-mark" src="shuttle-app-icon.png" alt=""><span>SHUTTLE<span class="brand-light"> / NYU SHANGHAI</span></span></a>
+    <a class="brand" href="#home" data-view-target="upcoming" aria-label="Shuttle home"><img class="brand-mark" src="assets/shuttle-ui/header-shuttle.png" alt=""><span class="brand-copy"><strong>Shuttle</strong><span class="brand-light">NYU Shanghai</span></span></a>
     <button class="icon-button" id="installButton" hidden aria-label="Install app">＋</button>
   </header>
   <main>
     <section class="view-panel is-active" id="upcomingPanel" data-view-panel="upcoming" role="tabpanel" aria-labelledby="nav-upcoming" tabindex="0">
 <section class="hero" id="home">
-      <div class="hero-copy"><p class="eyebrow">YOUR DAY, IN MOTION</p><h1>Make the<br><em>next bus.</em></h1><p class="hero-note">Your classes and shuttle times, together at last.</p></div>
-      <div class="hero-orb" aria-hidden="true"><img class="hero-mascot" src="shuttle-app-icon.png" alt=""></div>
+      <div class="hero-copy"><h1>Make the<br><em>next bus</em></h1></div>
+      <img class="hero-mascot" src="assets/shuttle-ui/make-the-next-bus.png" alt="A Qilin running to catch the shuttle bus">
     </section>
 
     <section class="today-section">
@@ -64,9 +71,9 @@
     </section>
     </section>  </main>
   <nav class="bottom-nav" role="tablist" aria-label="Main navigation">
-    <button class="nav-item active" id="nav-upcoming" type="button" role="tab" aria-selected="true" aria-controls="upcomingPanel" data-view-tab="upcoming" tabindex="0"><span aria-hidden="true">⌂</span><span class="nav-label">Upcoming</span></button>
-    <button class="nav-item" id="nav-shuttles" type="button" role="tab" aria-selected="false" aria-controls="shuttlesPanel" data-view-tab="shuttles" tabindex="-1"><span aria-hidden="true">↗</span><span class="nav-label">Shuttles</span></button>
-    <button class="nav-item" id="nav-classes" type="button" role="tab" aria-selected="false" aria-controls="classesPanel" data-view-tab="classes" tabindex="-1"><span aria-hidden="true">▦</span><span class="nav-label">Classes</span></button>
+    <button class="nav-item active" id="nav-upcoming" type="button" role="tab" aria-selected="true" aria-controls="upcomingPanel" data-view-tab="upcoming" tabindex="0"><span class="nav-icon-wrap"><img class="nav-icon" src="assets/shuttle-ui/tab-upcoming.png" alt=""></span><span class="nav-label">Upcoming</span></button>
+    <button class="nav-item" id="nav-shuttles" type="button" role="tab" aria-selected="false" aria-controls="shuttlesPanel" data-view-tab="shuttles" tabindex="-1"><span class="nav-icon-wrap"><img class="nav-icon" src="assets/shuttle-ui/tab-shuttle.png" alt=""></span><span class="nav-label">Shuttles</span></button>
+    <button class="nav-item" id="nav-classes" type="button" role="tab" aria-selected="false" aria-controls="classesPanel" data-view-tab="classes" tabindex="-1"><span class="nav-icon-wrap"><img class="nav-icon" src="assets/shuttle-ui/tab-classes.png" alt=""></span><span class="nav-label">Classes</span></button>
   </nav>
   <script type="module" src="app.js"></script>
 </body>
