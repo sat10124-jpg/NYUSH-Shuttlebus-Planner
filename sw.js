@@ -1,6 +1,6 @@
-const CACHE = 'shuttle-static-v7';
+const CACHE = 'shuttle-static-v8';
 const BASE = new URL('.', self.registration.scope);
-const ASSETS = ['', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'shuttle-app-icon.png'];
+const ASSETS = ['', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'shuttle-app-icon.png', 'assets/shuttle-ui/header-shuttle.png', 'assets/shuttle-ui/make-the-next-bus.png', 'assets/shuttle-ui/tab-upcoming.png', 'assets/shuttle-ui/tab-shuttle.png', 'assets/shuttle-ui/tab-classes.png'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(path => new URL(path, BASE).href)))));
 self.addEventListener('activate', event => event.waitUntil(Promise.all([
   self.clients.claim(),
