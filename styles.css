@@ -101,3 +101,12 @@ body{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
 .nav-label{font-size:15px;line-height:18px;color:inherit}
 @media(max-width:700px){.brand-mark{width:54px;height:54px;flex-basis:54px}.brand-copy strong{font-size:24px}.brand-light{font-size:16px}.hero{min-height:162px;margin-top:16px;padding:17px 16px;border-radius:24px;gap:2px}.hero-copy{flex-basis:44%}.hero h1{font-size:31px}.hero-mascot{width:56%;flex-basis:56%;max-width:none}.bottom-nav{gap:0;justify-content:space-around}.nav-item{min-width:0;width:33.333%;}.nav-icon-wrap{height:40px;width:60px}.nav-icon{width:29px;height:29px}.nav-label{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.splash-qilin,.splash-bus,.splash-progress span,.hero-mascot{animation:none!important}.startup-splash{transition:none}}
+
+
+/* Keep the three bottom navigation items on a shared centered grid. */
+.bottom-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));justify-content:stretch;gap:0}
+.nav-item{width:auto;min-width:0;padding:0;display:grid;grid-template-rows:40px auto;justify-items:center;align-content:start;gap:4px;text-align:center}
+.nav-icon-wrap{width:60px;height:40px;margin:0 auto;display:grid;place-items:center}
+.nav-icon{display:block;margin:0 auto;object-position:center}
+.nav-label{justify-self:center;margin:0 auto;text-align:center;white-space:nowrap}
+@media(max-width:700px){.bottom-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav-item{width:100%;padding-top:0}}
