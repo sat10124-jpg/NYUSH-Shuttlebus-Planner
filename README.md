@@ -1,5 +1,7 @@
 # NYU Shanghai Shuttle Planner
 
+For the quickest tester path and a map of the project, see the [interviewer and project guide](PRESENTATION_GUIDE.md).
+
 A phone-friendly shuttle planning web app. The Fall 2026 timetable is built in as fixed data; students cannot edit it. Students can add class times manually, select multiple days for a recurring class, and see the next three earlier buses. Student schedules are stored only in the browser on that device.
 
 ## Try it on a phone
