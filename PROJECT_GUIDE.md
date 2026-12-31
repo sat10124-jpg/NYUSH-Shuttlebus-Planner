@@ -4,7 +4,7 @@
 
 The latest Qilin design and native notification setup are on the `native-alerts` branch. For a presentation, run that build on your iPhone and show it live.
 
-The public GitHub Pages site comes from `main`, which is an older web version. It does not have the latest Qilin design or native notification behavior, so it is not the current app demo.
+The `main` branch hosts the public web app. It uses the same Qilin front-end design as the native app, but browser reminders and native phone notifications differ.
 
 ## Run the native app on iPhone
 
@@ -50,8 +50,8 @@ The script builds and syncs the app and opens Android Studio. Android Studio and
 
 ## Branches
 
-- `main`: older web/PWA version currently served by GitHub Pages.
-- `native-alerts`: current Capacitor app source, Qilin design, notification setup, and native build instructions.
+- `main`: public web/PWA version served by GitHub Pages, with the current Qilin front-end design.
+- `native-alerts`: Capacitor app source with the same front-end design plus native notification setup and mobile build instructions.
 
 ## Repository structure
 

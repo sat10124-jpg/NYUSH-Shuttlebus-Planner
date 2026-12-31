@@ -34,12 +34,12 @@ Then visit `http://localhost:8000` on the computer. The phone can preview that l
 
 1. In **Plan when to leave**, choose the estimated time needed to reach the shuttle stop (10 minutes by default). The app subtracts that buffer from each bus departure to show a **Leave by** time.
 2. Open **Class schedule**.
-3. Enter a class name and start time. Tap **Mon–Fri** for a weekday class, or select any combination of individual days, including Saturday or Sunday.
+3. In **Class schedule**, you can enter classes manually, or export the calendar containing your classes from Google Calendar as an `.ics` file and upload it with **Import schedule**. Review the imported classes before saving. For manual entry, enter a class name and start time, then tap **Mon–Fri** for a weekday class or select individual days.
 4. Choose the bus direction and tap **Add class**. Each row can represent one class recurring on all selected days.
 5. The **Today** section shows the next classes and up to three buses before each class. The latest of those is marked **Last bus**.
 6. Tap **Enable** for a reminder when it is time to leave for the last bus. The app page must remain open for this first version's reminder timer to run.
 
-Schedule upload is optional and best-effort: image recognition can miss or misread times, and it does not reliably understand a timetable's class names and day layout. Use the manual form to enter and verify class details. Uploads and saved class schedules remain on the device.
+Schedule import is optional. For Google Calendar, export only the calendar that contains your classes as an `.ics` file; exporting a calendar with work shifts or other events can import those too. Review imported entries before saving. Image uploads are also best-effort and may misread class names, times, or days. Uploads and saved schedules remain on the device.
 
 ## Fixed Fall 2026 bus timetable
 
