@@ -6,5 +6,5 @@
   "display": "standalone",
   "background_color": "#f6f4ef",
   "theme_color": "#57068c",
-  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "icons": [{"src":"shuttle-app-icon.png","sizes":"1024x1024","type":"image/png","purpose":"any maskable"}]
 }
