@@ -1,5 +1,3 @@
-import { LocalNotifications } from '@capacitor/local-notifications';
-
 const KEY = 'nyushuttle.v1';
 const DIRECTIONS = {
   'dorm-campus': 'Dorms → Campus',
@@ -24,6 +22,11 @@ let selectedDay = daySchedule(new Date().getDay());
 let deferredInstall = null;
 let nativePermissionGranted = false;
 function isNativeApp() { return Boolean(window.Capacitor?.isNativePlatform?.()); }
+async function getNativeNotifications() {
+  if (!isNativeApp()) return null;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  return LocalNotifications;
+}
 function withPermissionTimeout(promise, stage, timeoutMs = 30000) {
   let timer;
   return Promise.race([
@@ -101,7 +104,8 @@ function formatClock(date) { return `${String(date.getHours()).padStart(2,'0')}:
 async function syncNativeReminders() {
   if (!isNativeApp()) return;
   try {
-    const notifications = LocalNotifications;
+    const notifications = await getNativeNotifications();
+    if (!notifications) return;
     const previousIds = JSON.parse(localStorage.getItem('nyushuttle.nativeReminderIds') || '[]');
     if (previousIds.length) await notifications.cancel({notifications:previousIds.map(id=>({id}))});
     if (!data.reminders) { localStorage.removeItem('nyushuttle.nativeReminderIds'); return; }
@@ -310,7 +314,8 @@ document.getElementById('notifyButton').addEventListener('click', async () => {
     button.disabled = true;
     status.textContent = 'Checking notification permission with iOS…';
     try {
-      const notifications = LocalNotifications;
+      const notifications = await getNativeNotifications();
+      if (!notifications) return;
       const current = await withPermissionTimeout(notifications.checkPermissions(), 'iOS permission check');
       let permission = current;
       if (current.display !== 'granted') {
