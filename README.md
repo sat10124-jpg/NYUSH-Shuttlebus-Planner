@@ -35,7 +35,7 @@ Then visit `http://localhost:8000` on the computer. The phone can preview that l
 3. Enter a class name and start time. Tap **Mon–Fri** for a weekday class, or select any combination of individual days, including Saturday or Sunday.
 4. Choose the bus direction and tap **Add class**. Each row can represent one class recurring on all selected days.
 5. The **Today** section shows the next classes and up to three buses before each class. The latest of those is marked **Last bus**.
-6. Tap **Enable** for a reminder when it is time to leave for the last bus. The app page must remain open for this first version's reminder timer to run.
+6. Tap **Enable** for a reminder when it is time to leave for the last bus. In the browser/PWA version, keep the page open for its reminder timer. The native iOS and Android builds schedule local reminders on the phone and can deliver them while the app is closed.
 
 Schedule upload is optional and best-effort: image recognition can miss or misread times, and it does not reliably understand a timetable's class names and day layout. Use the manual form to enter and verify class details. Uploads and saved class schedules remain on the device.
 
@@ -50,19 +50,52 @@ Transcribed from the one-page schedule image supplied in chat, effective Monday 
 
 ## Current limits and App Store path
 
-- Reminders run in the open app page. Background notifications and location-aware alerts for a closed app are not configured yet.
+- The browser/PWA version runs its reminder timer while the page is open. Native builds use on-device scheduled notifications. Campus geofence behavior is still a preview and needs real-phone testing.
 - GitHub Pages serves the public web app; it does not publish native store apps. A store release would require packaging the web app for iOS and Android, store developer accounts, privacy/support details, and store review. This repository is a usable PWA for a small friend trial now.
 - The app has no login or cloud sync. Each person's classes remain in that person's browser and do not transfer automatically between devices.
 - GitHub Pages is public, so anyone with the URL can use the app. The timetable is fixed for this version; future timetable changes should be made by the app maintainer and published to everyone.
 
-## Native alert build (preview)
+## Native app build and install
 
-The `native-alerts` branch adds a Capacitor project setup and on-device reminders scheduled at each class's **Leave by** time. GitHub Actions successfully built an iOS Simulator app and an Android debug APK. These builds prove that the project compiles; they have not been verified on real phones.
+The `native-alerts` branch contains the Capacitor app source, iOS and Android plugin setup, and the shuttle artwork. The generated `ios/` and `android/` platform project folders are not committed; create the platform you need once after cloning.
 
-The optional Qiantan campus geofence is configured as a 150 m region, and the app code keeps only the inside/outside state on-device; it does not send location to a server. A real-phone test is still needed. In particular, background geofence transitions do not reach the JavaScript listener while the app's WebView is stopped, so campus-to-dorm reminders may not update correctly after the app is fully closed. Treat this as a preview, not a finished location-aware release.
+### iPhone (Mac + Xcode)
 
-The web link does not get the native features. The Android debug APK can be downloaded from the successful workflow run linked below for Android testing. The iOS artifact is a simulator build and cannot be installed on an iPhone.
+For a fresh clone:
 
-Successful build: [GitHub Actions run](https://github.com/sat10124-jpg/NYUSH-Shuttlebus-Planner/actions/runs/45172175962).
+```sh
+git clone --branch native-alerts https://github.com/sat10124-jpg/NYUSH-Shuttlebus-Planner.git
+cd NYUSH-Shuttlebus-Planner
+npm install
+npx cap add ios
+npm run cap:ios
+```
 
-The repository's **Actions** tab runs the native build workflow. No Node.js or Xcode install is needed on the laptop for hosted builds. To build locally, install Node.js and Xcode for iOS; Android local builds also require Android Studio and its SDK.
+For a checkout that already has its local `ios/` folder:
+
+```sh
+git switch native-alerts
+git pull origin native-alerts
+npm run cap:ios
+```
+
+The `cap:ios` script builds the web files, syncs them and the Capacitor plugins into iOS, prepares the app icon, and opens the Xcode workspace. In Xcode, connect and unlock the iPhone, choose it as the run destination, and press **Run**. Under **Signing & Capabilities**, use **Automatically manage signing** and your own **Personal Team**. You do not add your friend’s Apple Account to Xcode. Xcode may ask the phone to trust the Mac and enable Developer Mode.
+
+### Android
+
+For a fresh clone, run `npm install`, then:
+
+```sh
+npx cap add android
+npm run cap:android
+```
+
+This builds and syncs the app and opens the Android project. Android Studio and its Android SDK are required.
+
+### Native build limits
+
+- The iOS build needs macOS and Xcode. A simulator build cannot be installed on a physical iPhone.
+- A free Personal Team development install expires after seven days and needs to be rebuilt and installed again.
+- The optional 150 m Qiantan campus geofence still needs real-phone testing. Background geofence transitions may not update the app’s JavaScript while its WebView is stopped.
+- The web/PWA link does not include native plugin behavior.
+- GitHub Actions can build simulator and Android debug artifacts, but those artifacts do not replace testing on physical phones.
