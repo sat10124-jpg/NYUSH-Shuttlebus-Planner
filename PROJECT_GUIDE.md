@@ -73,10 +73,3 @@ sw.js                               Service-worker cache and offline behavior
 vite.config.js                      Web asset build configuration
 ```
 
-### What are `ios/` and `android/`?
-
-These are generated Capacitor platform projects. `ios/` contains the Xcode project and iOS wrapper; `android/` contains the Android Studio project and Android wrapper. They are not committed to GitHub because Capacitor can create them from the tracked app config and plugins.
-
-Create the platform once after a fresh clone with `npx cap add ios` or `npx cap add android`. After that, use `npm run cap:ios` or `npm run cap:android` to rebuild, sync, and open the project.
-
-`dist/` is generated web output. `node_modules/` contains installed JavaScript packages. Neither is source code.
